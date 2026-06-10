@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10×8 Gravity X/O</title>
+
+<style>
+*{
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial,sans-serif;
+    text-align:center;
+    background:#f4f4f4;
+    margin:20px;
+}
+
+h1{
+    margin-bottom:10px;
+}
+
+#scoreboard{
+    font-size:1.3rem;
+    font-weight:bold;
+    margin-bottom:10px;
+}
+
+#status{
+    font-size:1.1rem;
+    font-weight:bold;
+    margin-bottom:15px;
+}
+
+#board{
+    display:grid;
+    grid-template-columns:repeat(10,60px);
+    grid-template-rows:repeat(8,60px);
+    gap:4px;
+    justify-content:center;
+    margin:0 auto 20px;
+}
+
+.cell{
+    width:60px;
+    height:60px;
+    background:white;
+    border:2px solid #333;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:2rem;
+    font-weight:bold;
+    cursor:pointer;
+    user-select:none;
+}
+
+.cell:hover{
+    background:#ececec;
+}
+
+.x{
+    color:#e74c3c;
+}
+
+.o{
+    color:#3498db;
+}
+
+button{
+    padding:10px 18px;
+    margin:5px;
+    font-size:1rem;
+    cursor:pointer;
+}
+
+@keyframes drop{
+    from{
+        transform:translateY(-300px);
+    }
+    to{
+        transform:translateY(0);
+    }
+}
+
+.falling{
+    animation:drop .3s ease-out;
+}
+</style>
+</head>
+<body>
+
+<h1>10×8 Gravity X/O</h1>
+
+<div id="scoreboard">
+    X Score: <span id="xScore">0.0</span>
+    |
+    O Score: <span id="oScore">0.0</span>
+</div>
+
+<div id="status">Player X's Turn</div>
+
+<div id="board"></div>
+
+<button onclick="resetBoard()">Restart Board</button>
+<button onclick="resetScores()">Reset Scores</button>
+
+<script>
+const rows = 8;
+const cols = 10;
+
+let currentPlayer = "X";
+let gameOver = false;
+
+let xScore = 0;
+let oScore = 0;
+
+const board = Array(rows)
+    .fill(null)
+    .map(() => Array(cols).fill(""));
+
+const boardElement = document.getElementById("board");
+const statusElement = document.getElementById("status");
+const xScoreElement = document.getElementById("xScore");
+const oScoreElement = document.getElementById("oScore");
+
+function createBoard() {
+    boardElement.innerHTML = "";
+
+    for(let r = 0; r < rows; r++) {
+        for(let c = 0; c < cols; c++) {
+
+            const cell = document.createElement("div");
+
+            cell.className = "cell";
+            cell.dataset.row = r;
+            cell.dataset.col = c;
+
+            cell.addEventListener("click", () => {
+                makeMove(c);
+            });
+
+            boardElement.appendChild(cell);
+        }
+    }
+}
+
+function getLineLength(row, col, dr, dc) {
+
+    let count = 1;
+
+    let r = row + dr;
+    let c = col + dc;
+
+    while(
+        r >= 0 &&
+        r < rows &&
+        c >= 0 &&
+        c < cols &&
+        board[r][c] === currentPlayer
+    ) {
+        count++;
+        r += dr;
+        c += dc;
+    }
+
+    r = row - dr;
+    c = col - dc;
+
+    while(
+        r >= 0 &&
+        r < rows &&
+        c >= 0 &&
+        c < cols &&
+        board[r][c] === currentPlayer
+    ) {
+        count++;
+        r -= dr;
+        c -= dc;
+    }
+
+    return count;
+}
+
+function makeMove(col) {
+
+    if(gameOver) return;
+
+    let dropRow = -1;
+
+    for(let r = rows - 1; r >= 0; r--) {
+        if(board[r][col] === "") {
+            dropRow = r;
+            break;
+        }
+    }
+
+    if(dropRow === -1) return;
+
+    board[dropRow][col] = currentPlayer;
+
+    const index = dropRow * cols + col;
+    const cell = boardElement.children[index];
+
+    cell.textContent = currentPlayer;
+    cell.classList.add(currentPlayer.toLowerCase());
+
+    cell.classList.remove("falling");
+    void cell.offsetWidth;
+    cell.classList.add("falling");
+
+    const directions = [
+        [0, 1],   // horizontal
+        [1, 0],   // vertical
+        [1, 1],   // diagonal \
+        [1, -1]   // diagonal /
+    ];
+
+    let earned = 0;
+
+    for(const [dr, dc] of directions) {
+
+        const length = getLineLength(
+            dropRow,
+            col,
+            dr,
+            dc
+        );
+
+        // First time reaching 4
+        if(length === 4) {
+            earned += 1;
+        }
+
+        // Every extension beyond 4
+        else if(length > 4) {
+            earned += 0.5;
+        }
+    }
+
+    if(earned > 0) {
+
+        if(currentPlayer === "X") {
+            xScore += earned;
+            xScoreElement.textContent =
+                xScore.toFixed(1);
+        }
+        else {
+            oScore += earned;
+            oScoreElement.textContent =
+                oScore.toFixed(1);
+        }
+
+        statusElement.textContent =
+            `Player ${currentPlayer} earned ${earned.toFixed(1)} point(s)!`;
+    }
+
+    if(board.flat().every(cell => cell !== "")) {
+
+        gameOver = true;
+
+        if(xScore > oScore) {
+            statusElement.textContent =
+                `Game Over! X Wins (${xScore.toFixed(1)} - ${oScore.toFixed(1)})`;
+        }
+        else if(oScore > xScore) {
+            statusElement.textContent =
+                `Game Over! O Wins (${oScore.toFixed(1)} - ${xScore.toFixed(1)})`;
+        }
+        else {
+            statusElement.textContent =
+                `Game Over! Draw (${xScore.toFixed(1)} - ${oScore.toFixed(1)})`;
+        }
+
+        return;
+    }
+
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+
+    statusElement.textContent =
+        `Player ${currentPlayer}'s Turn`;
+}
+
+function resetBoard() {
+
+    gameOver = false;
+    currentPlayer = "X";
+
+    for(let r = 0; r < rows; r++) {
+        for(let c = 0; c < cols; c++) {
+            board[r][c] = "";
+        }
+    }
+
+    createBoard();
+
+    statusElement.textContent =
+        "Player X's Turn";
+}
+
+function resetScores() {
+
+    xScore = 0;
+    oScore = 0;
+
+    xScoreElement.textContent =
+        xScore.toFixed(1);
+
+    oScoreElement.textContent =
+        oScore.toFixed(1);
+}
+
+createBoard();
+</script>
+
+</body>
+</html>
